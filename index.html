@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Previsão do Tempo Animada</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap');
+
+    body {
+      font-family: 'Roboto', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      color: #fff;
+      /* Fundo inicial e animação */
+      background: linear-gradient(135deg, #2196f3, #90caf9, #0d47a1, #1976d2);
+      background-size: 400% 400%;
+      animation: gradientAnimation 15s ease infinite;
+      transition: background 1s;
+    }
+
+    /* Animação do gradiente de fundo */
+    @keyframes gradientAnimation {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .container {
+      background: rgba(0, 0, 0, 0.5);
+      padding: 30px;
+      border-radius: 20px;
+      text-align: center;
+      width: 350px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+      position: relative; /* Para posicionar as sugestões */
+    }
+
+    h2 {
+      margin-bottom: 20px;
+      font-weight: 700;
+      font-size: 28px;
+    }
+
+    input, button {
+      padding: 12px;
+      margin: 10px 0;
+      width: 100%;
+      box-sizing: border-box; /* Garante que padding não afete a largura */
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+    }
+
+    input {
+      background: rgba(255, 255, 255, 0.8);
+      color: #000;
+    }
+
+    button {
+      background: #ff9800;
+      color: #fff;
+      cursor: pointer;
+      font-weight: bold;
+      transition: 0.3s;
+    }
+
+    button:hover {
+      background: #fb8c00;
+    }
+
+    .result {
+      margin-top: 25px;
+      background: rgba(255, 255, 255, 0.2);
+      padding: 20px;
+      border-radius: 15px;
+      min-height: 100px; /* Evita que o container pule de tamanho */
+    }
+
+    .result img {
+      width: 80px;
+      height: 80px;
+    }
+
+    .cidade {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .descricao {
+      font-size: 18px;
+      margin-bottom: 15px;
+      text-transform: capitalize;
+    }
+
+    .hora {
+      font-size: 16px;
+      margin-bottom: 10px;
+    }
+    
+    /* Estilos para as sugestões de cidade */
+    #sugestoes-container {
+      position: absolute;
+      width: 100%;
+      left: 0;
+      z-index: 10;
+      background: #fff;
+      border-radius: 0 0 10px 10px;
+      overflow: hidden;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    
+    .sugestao-item {
+      padding: 12px;
+      color: #333;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .sugestao-item:hover {
+      background-color: #f0f0f0;
+    }
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Previsão do Tempo</h2>
+    <div style="position: relative;">
+      <input id="cidade" placeholder="Digite a cidade..." autocomplete="off">
+      <div id="sugestoes-container"></div>
+    </div>
+    <button onclick="buscarClima()">Ver previsão</button>
+    <div class="result" id="resultado">
+        <p>Digite uma cidade para ver a previsão do tempo.</p>
+    </div>
+  </div>
+
+  <script>
+    const cidadeInput = document.getElementById("cidade");
+    const sugestoesContainer = document.getElementById("sugestoes-container");
+    let debounceTimer;
+
+    // NOVO: Busca sugestões de cidades enquanto o usuário digita
+    cidadeInput.addEventListener('input', () => {
+        clearTimeout(debounceTimer);
+        const query = cidadeInput.value;
+
+        if (query.length < 3) {
+            sugestoesContainer.innerHTML = '';
+            return;
+        }
+
+        debounceTimer = setTimeout(() => {
+            fetchSugestoes(query);
+        }, 300); // Espera 300ms após o usuário parar de digitar
+    });
+    
+    async function fetchSugestoes(query) {
+      // Sua chave da API Geoapify já está inserida aqui
+      const geoApiKey = "837e67a027444201a086df8a66b140db"; 
+      const url = `https://api.geoapify.com/v1/geocode/autocomplete?text=${query}&type=city&format=json&lang=pt&limit=5&apiKey=${geoApiKey}`;
+
+      try {
+        const response = await fetch(url);
+        const data = await response.json();
+        mostrarSugestoes(data.results);
+      } catch (error) {
+        console.error("Erro ao buscar sugestões:", error);
+      }
+    }
+
+    function mostrarSugestoes(sugestoes) {
+      sugestoesContainer.innerHTML = '';
+      if (!sugestoes) return;
+
+      sugestoes.forEach(sugestao => {
+        const item = document.createElement('div');
+        item.className = 'sugestao-item';
+        // Formata o texto para exibir "Cidade, País"
+        item.textContent = `${sugestao.city}, ${sugestao.country}`;
+        item.onclick = () => {
+          cidadeInput.value = sugestao.city; // Preenche o input com o nome da cidade
+          sugestoesContainer.innerHTML = ''; // Limpa as sugestões
+          buscarClima(); // Busca o clima automaticamente
+        };
+        sugestoesContainer.appendChild(item);
+      });
+    }
+
+    // Fecha a caixa de sugestões se o usuário clicar fora dela
+    document.addEventListener('click', (e) => {
+        if (e.target.id !== 'cidade') {
+            sugestoesContainer.innerHTML = '';
+        }
+    });
+
+    async function buscarClima() {
+      sugestoesContainer.innerHTML = ''; // Garante que as sugestões fechem
+      const cidade = cidadeInput.value;
+      const apiKey = "6f4c9a520373c23424db56dea27d38e5"; // Sua chave da OpenWeatherMap
+      const url = `https://api.openweathermap.org/data/2.5/weather?q=${cidade}&appid=${apiKey}&units=metric&lang=pt_br`;
+      const resultadoDiv = document.getElementById("resultado");
+
+      resultadoDiv.innerHTML = `<p>Buscando...</p>`;
+
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error("Cidade não encontrada");
+        const data = await response.json();
+
+        const timezoneOffset = data.timezone;
+        const utc = new Date().getTime() + new Date().getTimezoneOffset() * 60000;
+        const localTime = new Date(utc + timezoneOffset * 1000);
+        const dataHora = localTime.toLocaleString("pt-BR", { dateStyle: 'full', timeStyle: 'short' });
+        const horaExata = localTime.toLocaleTimeString("pt-BR");
+
+        const tempAtual = Math.round(data.main.temp);
+        const tempMin = Math.round(data.main.temp_min);
+        const tempMax = Math.round(data.main.temp_max);
+        const umidade = data.main.humidity;
+        const vento = (data.wind.speed * 3.6).toFixed(1); // Convertido para km/h
+        const icone = data.weather[0].icon;
+        const descricao = data.weather[0].description;
+
+        // Fundo dinâmico baseado no clima (agora define os gradientes para a animação)
+        let fundo;
+        if (icone.includes('d')) { // Dia
+            if (['01d'].includes(icone)) fundo = 'linear-gradient(135deg, #fceabb, #f8b500, #ffb347)'; // Sol
+            else if (['02d', '03d', '04d'].includes(icone)) fundo = 'linear-gradient(135deg, #90caf9, #64b5f6, #42a5f5)'; // Nuvens
+            else if (['09d', '10d', '11d'].includes(icone)) fundo = 'linear-gradient(135deg, #4fc3f7, #29b6f6, #0288d1)'; // Chuva
+            else if (['13d'].includes(icone)) fundo = 'linear-gradient(135deg, #e0f7fa, #b2ebf2, #80deea)'; // Neve
+            else fundo = 'linear-gradient(135deg, #2196f3, #90caf9)'; // Padrão dia
+        } else { // Noite
+            fundo = 'linear-gradient(135deg, #0d47a1, #1976d2, #001f3f)'; // Noite
+        }
+        document.body.style.backgroundImage = fundo;
+
+        resultadoDiv.innerHTML = `
+          <div class="cidade">${data.name}, ${data.sys.country}</div>
+          <div class="hora"><b>Hora Local:</b> ${horaExata}</div>
+          <img src="https://openweathermap.org/img/wn/${icone}@2x.png" alt="${descricao}">
+          <div class="descricao">${descricao}</div>
+          <p><b>Temperatura:</b> ${tempAtual}°C (mín ${tempMin}°C / máx ${tempMax}°C)</p>
+          <p><b>Umidade:</b> ${umidade}%</p>
+          <p><b>Vento:</b> ${vento} km/h</p>
+        `;
+      } catch (error) {
+        resultadoDiv.innerHTML = `<p style="color:red; font-weight: bold;">Erro: ${error.message}</p>`;
+      }
+    }
+  </script>
+</body>
+</html>
